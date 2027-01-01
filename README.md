@@ -7,8 +7,6 @@
 <div align="center">
 
 [![GitHub Release](https://img.shields.io/github/v/release/xyllenn/savedstate?style=flat-square&labelColor=09090b&color=27272a)](https://github.com/xyllenn/savedstate/releases)
-[![npm Version](https://img.shields.io/npm/v/savedstate?style=flat-square&labelColor=09090b&color=27272a)](https://www.npmjs.com/package/savedstate)
-[![npm Downloads](https://img.shields.io/npm/dm/savedstate?style=flat-square&labelColor=09090b&color=27272a)](https://www.npmjs.com/package/savedstate)
 [![CI](https://img.shields.io/github/actions/workflow/status/xyllenn/savedstate/ci.yml?label=CI&style=flat-square&labelColor=09090b&color=27272a)](https://github.com/xyllenn/savedstate/actions/workflows/ci.yml)
 [![Node >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-27272a?style=flat-square&labelColor=09090b&color=27272a)](https://nodejs.org)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-27272a?style=flat-square&labelColor=09090b&color=27272a)](https://www.npmjs.com/package/savedstate)
@@ -57,7 +55,7 @@ SavedState is a zero-dependency tool for AI coding agents that removes the need 
 ## Quick Start
 
 ```bash
-npm install -g savedstate
+npm install -g github:xyllenn/savedstate
 savedstate init
 savedstate run <agent>
 savedstate ui
