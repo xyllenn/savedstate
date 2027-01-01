@@ -966,7 +966,7 @@ async function main() {
   ].join('\n') + '\n');
 }
 
-const isDirectEntry = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+const isDirectEntry = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
 if (isDirectEntry) {
   main().catch((err) => {
     process.stderr.write(`${err && err.message ? err.message : err}\n`);
