@@ -1,0 +1,41 @@
+# SavedState Architecture
+
+SavedState splits context management into two cooperating layers so neither terminal agents nor GUI MCP editors are left behind.
+
+## 1. Local Storage & Privacy Firewall (`src/store.js`, `src/scrub.js`, `src/config.js`)
+
+- Every project keeps its state isolated inside `.savedstate/state.db` (SQLite WAL mode, `busy_timeout = 5000`, retry loops using numeric `errcode` checks for busy/locked, `PRAGMA user_version` migrations, and FTS5 external-content indexing with corruption-safe pruning).
+- Read-then-write operations (`setHumanSlot`, `syncSlots`, `recordError`, `addMetaCounter`) and batched inserts (`archivePagesBatch`) run inside `BEGIN IMMEDIATE` transactions so concurrent writers do not fail with `SQLITE_BUSY_SNAPSHOT`.
+- `.savedstate/` is added automatically to the repository root `.gitignore` during init/write operations, but `savedstate doctor` is strictly read-only and does not create `.savedstate/` or modify `.gitignore` before initialization.
+- Every archived turn, error signature, and faulted code slice passes through secret-redaction rules covering quoted/unquoted `.env` keys (including `PASS` suffixes such as `DB_PASS` without matching `COMPASS`/`BYPASS`), JSON credentials, JWTs, PEM keys, provider API keys, and database URLs. `LineScrubber` keeps state across lines for multi-line `PRIVATE KEY` blocks. Sensitive `.env` and key files are blocked from faulting and read-guarded via `PreToolUse`.
+- PTY output is line-buffered (250 ms idle flush) before scrubbing, and archived lines are batched every 400 ms in one transaction. `ignorePatterns` strips configured TUI chrome/ad lines before archiving, error matching, and byte-based token counting; consecutive identical redraw lines within 500 ms are deduplicated except lines matching `ERROR_REGEX`, and the cache resets on each user prompt.
+- Error fingerprints normalize line/column numbers, 4+ digit numbers, `0x` addresses, UUIDs, `/tmp/...` and `/var/folders/...` paths, and 6+ character hex hashes before hashing.
+
+## 2. Dual-Era MCP Server (`src/mcp.js`, `src/skeleton.js`, `src/verify.js`, `src/capsule.js`)
+
+- Speaks classic MCP (`2024-11-05` through `2025-11-25`) via dynamic `initialize` version negotiation and modern stateless MCP (`2026-07-28`) via `server/discover` and `resultType: "complete"`.
+- Exposes seven tools: `savedstate_map` (cache-aligned frozen rule prefix first, dynamic drift/dead-ends last), `savedstate_fault` (symbol slicing + blast-radius callers), `savedstate_recall` (FTS5 search or exact ID lookup fenced as read-only data), `savedstate_verify` (tamper-checked external test execution), `savedstate_capsule` (on-demand lossless handoff generation), `savedstate_contracts` (plain-English regression summary from saved feature contracts), and `savedstate_rewind` (`action: 'list'` for recent turns or `action: 'preview'` with a `turnId` for a safe dry-run preview; MCP never mutates files).
+- `mcp_bytes` token accounting is accumulated in memory and flushed to SQLite every 3 seconds and on MCP exit, avoiding a write on every read-only tool call.
+- Skeleton mapping prioritizes source directories (`src/`, `lib/`, `app/`, `packages/`, `cmd/`, `internal/`) before alphabetical fallback, warns when files are truncated, supports multi-line JS/TS signatures, `export { ... } from`, `module.exports`, Rust `impl Foo` separate from `struct Foo`, and Python triple-quoted docstrings inside `scanPythonBlock()`.
+- `lock-check` accepts files, directories, and globs; auto-hashes `package.json` and detected test configs (`vitest.config.*`, `jest.config.*`, `pytest.ini`, `pyproject.toml`) unless `--exact` is passed; detects modified files plus new files in locked directories or globs; and `PreToolUse` blocks shell commands that redirect or write into locked paths.
+
+## 3. Lifecycle Hooks & Interactive PTY Relay (`src/cli.js`, `src/pty.js`, `src/tokens.js`, `src/checkpoint.js`, `src/hooks/`, `src/installer.js`)
+
+- Disables native autocompact and idle compaction via settings and environment variables (`DISABLE_AUTO_COMPACT=1`, `DISABLE_COMPACT=1`).
+- `savedstate init` patches project `.mcp.json`, and patches `.agents/mcp.json` when `.agents/` exists or `--agents` is passed. Uninstall removes those entries too.
+- Tracks real token usage from live JSONL transcripts (pointed directly by `SessionStart` and `Stop` hooks) with an ANSI-stripped stream + batched MCP byte fallback for other agents. Byte counting ignores `ignorePatterns` lines and deduplicates consecutive identical TUI lines.
+- Rollover uses a soft threshold (`rolloverRatio`, default 75%) and a hard ceiling (`hardRolloverRatio`, default 88%). Claude Code waits for a `.savedstate/turn-complete` marker strictly newer than the time the soft threshold was armed (written by the `Stop` telemetry hook); other agents wait for 2000 ms of PTY silence; the hard ceiling interrupts immediately.
+- Capsule stdin injection waits for first PTY output plus 500 ms silence, capped by a 10 s max wait timeout.
+- `RolloverCircuitBreaker` trips after max triggers in one minute, pauses automatic rollover, and auto-resets after a 5-minute cooldown instead of disabling session management permanently.
+- Protects against runaway crashes with baseline checkpoints resolved at the git repository root (so subdirectory runs revert edits across the whole repo), strips ANSI arrow/control sequences from captured user tasks via `TerminalInputTracker` (with bracketed paste and split UTF-8 support), and performs non-destructive rollbacks that preserve pre-session edits and untracked files, archive AI-created files into `.savedstate/checkpoints/recovery-*`, and refuse to roll back across newer user commits.
+- Terminal safety: `SIGTERM`, `SIGHUP`, `SIGQUIT`, and `uncaughtException` restore raw mode with a forced-exit fallback. On Windows pipe mode, child trees are killed with `taskkill /PID <pid> /T /F` (with `child.kill` fallback), Ctrl+C terminates the session, and a startup warning recommends `npm install node-pty`. On POSIX python-pty, a `KILL` control message force-kills the child process group (`SIGKILL`) before the bridge exits.
+- In v1.0.0, `runWrapped()` snapshots each meaningful user prompt into the timeline (inside `try/catch`, so non-git folders never crash `run`) and runs saved feature contracts after a fresh turn marker (Claude Code) or an idle output boundary (other agents), printing a clear warning on regression.
+
+## 4. v1.0.0 Time Travel, Feature Contracts, Safety Shield & Visual Cockpit (`src/timeline.js`, `src/contracts.js`, `src/shield.js`, `src/dashboard.js`)
+
+- `timeline.js` captures zero-commit shadow Git trees (`GIT_INDEX_FILE` in a temp path) into `.savedstate/timeline.json`, lists turns, serves historical file reads, and rewinds the working tree with an automatic `pre-rewind-safety` snapshot.
+- `contracts.js` stores locked Feature Contracts (`exports`, `contains`, `command`, `http`) in `.savedstate/contracts.json`, executes them with a plain-English regression report, and auto-discovers starter contracts from `package.json` scripts and `src/` exports.
+- `shield.js` scans code for hardcoded keys, frontend secret leaks, SQL injection templates, unsafe HTML/eval, disabled TLS, and wildcard CORS; scans Bash commands for destructive `rm`, destructive SQL, force push/hard reset, `curl | sh`, world-writable chmod, and offline typo-squat installs; checks diff blast radius (frozen paths, massive deletions, silent export removal); audits new dependencies; and returns a plain-English verdict.
+- `PreToolUse` in `src/hooks/pre-tool.js` keeps locked-test blocking and adds critical Safety Shield blocks for Bash commands and Write/Edit proposals (for Edit, the proposed content is simulated from the on-disk file using `old_string`/`new_string`).
+- `dashboard.js` serves the local cockpit on `127.0.0.1` with a per-session CSRF token for mutating endpoints (`rewind`, `contracts/run`, `shield/scan`). `savedstate ui [--port 4747]` starts it; `savedstate timeline`, `savedstate rewind`, `savedstate shield`, `savedstate contracts`, and `savedstate freeze`/`unfreeze` expose the same features from the command line.
+- `config.js` adds `frozenPaths` (normalized string array) and `shieldEnabled` (default `true`) to defaults and normalization.

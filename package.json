@@ -1,0 +1,51 @@
+{
+  "name": "savedstate",
+  "version": "1.0.0",
+  "description": "Zero-dependency time-machine, security shield, and context-rot replacement for AI coding agents.",
+  "keywords": [
+    "ai",
+    "agent",
+    "mcp",
+    "guardrails",
+    "rollback",
+    "sqlite",
+    "devtools",
+    "security"
+  ],
+  "homepage": "https://github.com/xyllenn/savedstate",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xyllenn/savedstate.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xyllenn/savedstate/issues"
+  },
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "savedstate": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "ARCHITECTURE.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "peerDependencies": {
+    "node-pty": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "node-pty": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "init": "node src/cli.js init",
+    "doctor": "node src/cli.js doctor",
+    "mcp": "node src/cli.js mcp",
+    "test": "node --test"
+  }
+}
