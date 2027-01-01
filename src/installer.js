@@ -216,7 +216,7 @@ export async function runInit(root, flags = []) {
           data.autoCompactEnabled = false;
           data.idleCompaction = false;
           attachHookEvent(data, 'SessionStart', 'session-start.js', `${JSON.stringify(nodeBin)} ${JSON.stringify(HOOK_SESSION_START)}`);
-          attachHookEvent(data, 'PreToolUse', 'pre-tool.js', `${JSON.stringify(nodeBin)} ${JSON.stringify(HOOK_PRE_TOOL)}`, 'Write|Edit|MultiEdit|NotebookEdit|Read|Grep');
+          attachHookEvent(data, 'PreToolUse', 'pre-tool.js', `${JSON.stringify(nodeBin)} ${JSON.stringify(HOOK_PRE_TOOL)}`, 'Bash|Write|Edit|MultiEdit|NotebookEdit|Read|Grep');
           attachHookEvent(data, 'Stop', 'telemetry.js', `${JSON.stringify(nodeBin)} ${JSON.stringify(HOOK_TELEMETRY)}`);
           attachHookEvent(data, 'PreCompact', 'pre-compact.js', `${JSON.stringify(nodeBin)} ${JSON.stringify(HOOK_PRE_COMPACT)}`);
           return data;
