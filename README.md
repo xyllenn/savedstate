@@ -67,6 +67,8 @@ Requirements: Node.js >= 22.5.0. Optional: `npm install node-pty` for full TUI s
 
 ## Benchmarks
 
+![SavedState benchmarks](assets/benchmarks.png)
+
 Measured locally on Node 24.16.0 (Windows) using the `bench/` suite.
 
 | Category | Metric | Measured Result |
